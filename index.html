@@ -111,66 +111,71 @@
                 <article>
                     <h3>Static properties</h3>
                     <p>
-                        Every struct field can carry constant values attached
-                        to the type itself, shared across all instances.
+                        Struct fields, struct types, enum values and enum
+                        types carry constant metadata, shared by every value
+                        of the type.
                     </p>
                     <p>
-                        Static properties subsume field tags — typed, checked
-                        by the compiler, and accessible from ordinary code.
+                        A bare name means true. Names are free-form: a typo
+                        is reported where the property is read. <b>@</b> reads
+                        it as a compile-time constant.
                     </p>
                     <p>
-                        Packages can declare their own property groups, so
-                        third-party properties live in a namespace of their
-                        own and never collide.
+                        <b>Person::Name</b> is a field descriptor. It needs
+                        <b>import "bolero/meta"</b>, and it gets and sets the
+                        field. Struct tags are not used in Bolero files.
                     </p>
-                    <div class="status in-progress">
-                        Status: in progress
+                    <div class="status implemented">
+                        Status: implemented
                     </div>
                 </article>
                 <article class="tabs">
                     <header>
-                        <label><input type="radio" name="tabs-static" checked />Definition</label>
-                        <label><input type="radio" name="tabs-static" />Property groups</label>
-                        <label><input type="radio" name="tabs-static" />Usage</label>
+                        <label><input type="radio" name="tabs-static" checked />Fields</label>
+                        <label><input type="radio" name="tabs-static" />Enums</label>
+                        <label><input type="radio" name="tabs-static" />Reading</label>
+                        <label><input type="radio" name="tabs-static" />Descriptors</label>
                     </header>
                     <article>
                         <pre><b>type</b> Person <b>struct</b> {
-    Name string {
-        MaxLength: 50
+    Name  string { Required, MaxLength: 50, Label: "Full name" }
+    Email string {
+        MaxLength: 100,
+        Label: "E-mail",
     }
     Age uint
-}</pre>
+} { Table: "people" }</pre>
                     </article>
                     <article>
-                        <pre><span class="comment">// A package can declare its own group of
-// properties — no collisions between packages.</span>
-<b>type</b> Person <b>struct</b> {
-    Name string {
-        MaxLength: 50,
-        json: {
-            Name: "name",
-            OmitEmpty: true
-        }
-    }
-    Age uint {
-        json: {
-            Name: "age"
-        }
-    }
-}</pre>
-                    </article>
-                    <article>
-                        <pre><span class="comment">// :: reads type-level data: p::Name is the
-// field descriptor, p.Name is the value.</span>
-<b>func</b> validate(p Person) error {
-    <b>if</b> len(p.Name) > p::Name.MaxLength {
-        <b>return</b> errors.New("too long")
-    }
-}
+                        <pre><b>type</b> Status <b>enum</b> {
+    Active { Label: "Active" }
+    Archived { Label: "Archived", Hidden: true }
+} { Label: "Status" }
 
-<span class="comment">// Grouped properties are reached the same way.</span>
-<b>func</b> jsonKey() string {
-    <b>return</b> Person::Name.json.Name
+<span class="comment">// String() returns Label when the value
+// declares one, and the name otherwise.</span></pre>
+                    </article>
+                    <article>
+                        <pre><span class="comment">// @ reads a property as a constant.
+// No import is required.</span>
+<b>const</b> (
+    table  = Person@Table
+    maxLen = Person::Name@MaxLength
+    hidden = Status::Archived@Hidden
+    label  = Status@Label
+)</pre>
+                    </article>
+                    <article>
+                        <pre><b>import</b> "bolero/meta"
+
+<span class="comment">// Person::Name has type
+// meta.Field[Person, string].</span>
+<b>func</b> rename(p *Person, name string) {
+    <b>if</b> len(name) > Person::Name@MaxLength {
+        <b>return</b>
+    }
+    <b>var</b> f meta.Field[Person, string] = Person::Name
+    f.Set(p, name)
 }</pre>
                     </article>
                 </article>
