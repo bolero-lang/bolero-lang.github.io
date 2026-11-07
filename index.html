@@ -36,6 +36,11 @@
                         the compiler, not a code review, guarantees that
                         every case is handled.
                     </p>
+                    <p>
+                        Conversions from integers are checked, arithmetic is
+                        not defined on enums, and enum values print as their
+                        names.
+                    </p>
                     <div class="status implemented">
                         Status: implemented
                     </div>
@@ -43,8 +48,8 @@
                 <article class="tabs">
                     <header>
                         <label><input type="radio" name="tabs-enums" checked />Definition</label>
-                        <label><input type="radio" name="tabs-enums" />Methods</label>
-                        <label><input type="radio" name="tabs-enums" />Comparison</label>
+                        <label><input type="radio" name="tabs-enums" />Switch</label>
+                        <label><input type="radio" name="tabs-enums" />Conversion</label>
                         <label><input type="radio" name="tabs-enums" />Range</label>
                     </header>
                     <article>
@@ -59,32 +64,41 @@
 }</pre>
                     </article>
                     <article>
-                        <pre><span class="comment">// Like structs, enums can define methods.</span>
-<b>func</b> (c Color) Hex() string {
+                        <pre><span class="comment">// The compiler checks that every value is
+// handled, unless there is a default clause.</span>
+<b>func</b> (c Color) Paint() {
     <b>switch</b> c {
-        Red:
-            <b>return</b> "F00"
-        Green:
-            <b>return</b> "0F0"
-        Blue:
-            <b>return</b> "00F"
+    <b>case</b> Color::Red:
+        fmt.Println("rose")
+    <b>case</b> Color::Green:
+        fmt.Println("leaf")
+    <b>case</b> Color::Blue:
+        fmt.Println("sky")
     }
 }</pre>
                     </article>
                     <article>
-                        <pre><span class="comment">// Enum values support comparasion operators</span>
-<b>func</b> Max(c, d Color) Color {
-    <b>if</b> c >= d {
-        <b>return</b> c
+                        <pre><span class="comment">// Color(7) doesn't compile, and Color(n)
+// panics if n is not a value of Color.</span>
+<b>func</b> FromIndex(n int) Color {
+    <b>return</b> Color(n)
+}
+
+<span class="comment">// Only comparisons are defined on enums;
+// int(c) gives the index.</span>
+<b>func</b> Next(c Color) Color {
+    <b>if</b> c == Color::Blue {
+        <b>return</b> Color::Red
     }
-    <b>return</b> d
+    <b>return</b> Color(int(c) + 1)
 }</pre>
                     </article>
                     <article>
-                        <pre><span class="comment">// Enum values can be ranged over.</span>
+                        <pre><span class="comment">// Enums can be ranged over, and their
+// values print as their names.</span>
 <b>func</b> PrintPalette() {
     <b>for</b> c := <b>range</b> Color {
-        fmt.Println(c.Hex())
+        fmt.Println(c)
     }
 }</pre>
                     </article>
