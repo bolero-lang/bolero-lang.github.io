@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>A small application — Bolero</title>
+        <meta name="theme-color" content="#291720" />
+        <link rel="stylesheet" href="style.css">
+    </head>
+
+    <body>
+        <header>
+            <h1><a href="index.html">Bolero</a></h1>
+            <nav>
+                <a href="index.html">Language</a>
+                <a href="tutorial.html" aria-current="page">Tutorial</a>
+            </nav>
+        </header>
+        <main>
+            <h2>A small application</h2>
+            <p class="justify">
+                This walkthrough builds a desk with two pages. Notes is a
+                form and a table: Add appends a row. About is a short
+                read-only page. The directory layout is the URL layout, so
+                the pages are served at <code>/notes</code> and
+                <code>/about</code>.
+            </p>
+            <p class="justify">
+                The list of notes lives in the browser tab that created it.
+                A reload starts from an empty table. There is no database
+                in this version, and pages are ordinary Go values. A later
+                component syntax will lower to the same structs.
+            </p>
+            <p>The finished project looks like this:</p>
+            <pre>desk/
+    app.json
+    main.go
+    about/
+        page.go
+    notes/
+        page.go</pre>
+
+            <h3>Install the toolchain</h3>
+            <p class="justify">
+                Bolero's compiler is the <code>go</code> command. Download
+                the archive for your machine from the
+                <a href="https://github.com/ubavic/bolero/releases/latest">latest release</a>.
+                Linux AMD64 is <code>go1.26.3.linux-amd64.tar.gz</code>,
+                Linux ARM is <code>go1.26.3.linux-arm64.tar.gz</code>,
+                and Mac ARM is <code>go1.26.3.darwin-arm64.tar.gz</code>.
+                Windows AMD64 is <code>go1.26.3.windows-amd64.zip</code>.
+                <code>SHA256SUMS</code> in that release lists the checksum
+                of each archive.
+            </p>
+            <p class="justify">
+                Unpack the archive. It contains a <code>go</code> directory,
+                with <code>bin/go</code> and <code>bin/gofmt</code> inside.
+                On Linux and Mac, put that <code>bin</code> directory first
+                on <code>PATH</code>, and stay on this toolchain. The
+                commands below are for Linux AMD64. Linux ARM and Mac ARM
+                use the same commands with their own archive:
+            </p>
+            <pre>tar -xzf go1.26.3.linux-amd64.tar.gz
+export PATH="$PWD/go/bin:$PATH"
+export GOTOOLCHAIN=local</pre>
+            <p class="justify">
+                On Windows, unzip <code>go1.26.3.windows-amd64.zip</code>
+                in PowerShell, add its <code>bin</code> directory to
+                <code>Path</code>, and set <code>GOTOOLCHAIN</code> to
+                <code>local</code>:
+            </p>
+            <pre>tar -xf go1.26.3.windows-amd64.zip
+$env:Path = "$PWD\go\bin;$env:Path"
+$env:GOTOOLCHAIN = "local"</pre>
+            <p>
+                <code>go version</code> then reports <code>go1.26.3</code>.
+            </p>
+
+            <h3>Create the project</h3>
+            <pre>mkdir desk
+cd desk
+go mod init example.com/desk</pre>
+            <p class="justify">
+                <code>go mod init</code> writes <code>app.json</code> and
+                nothing else: no main file, and no <code>go.sum</code>.
+                <code>go.sum</code> appears later, beside
+                <code>app.json</code>, when a command downloads a
+                dependency. This desk uses only the standard library and
+                <code>bolero/ui</code>, which ship with the toolchain, so
+                there is no <code>go.sum</code>.
+            </p>
+            <p class="file">app.json</p>
+            <pre>{
+  "module": "example.com/desk",
+  "go": "1.26.3",
+  "version": "0.1.0",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Your Name",
+      "email": "you@example.com"
+    }
+  ]
+}</pre>
+            <p class="justify">
+                Open the file and set the application name, a one-line
+                description, and yourself as the author. <code>name</code>
+                is the label in the navigation. <code>version</code>,
+                <code>description</code>, <code>license</code>, and
+                <code>authors</code> describe the project; the build leaves
+                them unused. Leave <code>go</code> as the version init wrote.
+                The toolchain rewrites the file in this key order.
+            </p>
+            <p class="file">app.json</p>
+            <pre>{
+  "module": "example.com/desk",
+  "go": "1.26.3",
+  "name": "Desk",
+  "version": "0.1.0",
+  "description": "A two-page notes desk",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Ada Lovelace",
+      "email": "ada@example.com"
+    }
+  ]
+}</pre>
+            <p class="justify">
+                A directory that contains both <code>app.json</code> and
+                <code>go.mod</code> is an error. Dependencies you download
+                keep their own <code>go.mod</code> files. The module path,
+                here <code>example.com/desk</code>, is the import prefix
+                for the project's own packages.
+            </p>
+
+            <h3>The server</h3>
+            <p class="file">main.go</p>
+            <pre><b>package</b> main
+
+<b>import</b> "bolero/ui"
+
+<b>func</b> main() {
+    ui.ListenAndServe("")
+}</pre>
+            <p class="justify">
+                An empty address listens on <code>127.0.0.1:8080</code>.
+                When <code>BOLERO_ADDR</code> is set, that address is used
+                instead. The address is an environment variable, and it
+                stays out of <code>app.json</code>.
+            </p>
+            <p class="justify">
+                <code>main</code> does not import <code>notes</code> or
+                <code>about</code>. While building an <code>app.json</code>
+                module, the go command finds every package that declares
+                <code>Page</code> and registers it. <code>go run .</code>
+                and <code>go build</code> do this. A command that names
+                only <code>main.go</code> compiles that one file, and the
+                pages are absent.
+            </p>
+
+            <h3>The notes page</h3>
+            <p class="justify">
+                Create <code>notes/page.go</code>. The package directory,
+                with the module path removed, is the URL
+                <code>/notes</code>.
+            </p>
+            <p class="justify">
+                <code>PageTitle</code> is the navigation label. Without it,
+                the label is still Notes, taken from the last path segment.
+                <code>PageOrder</code> sorts the navigation. About uses 2,
+                so Notes comes first. Equal orders are sorted by path.
+            </p>
+            <p class="justify">
+                <code>Page</code> runs once each time the page is opened.
+                The value it returns is kept for that browser tab. The
+                handler closes over <code>list</code>, and a later click
+                replaces <code>list.Rows</code>, so <code>list</code> has
+                to be the table stored in the page.
+            </p>
+            <p class="file">notes/page.go</p>
+            <pre><b>package</b> notes
+
+<b>import</b> "bolero/ui"
+
+<b>const</b> PageTitle = "Notes"
+<b>const</b> PageOrder = 1
+
+<b>func</b> Page(c *ui.Context) ui.Page {
+    list := &amp;ui.Table{
+        Name: "notes",
+        FieldGroups: []ui.FieldGroup{{
+            Fields: []ui.Field{
+                {Name: "title", Label: "Title"},
+                {Name: "body", Label: "Note"},
+            },
+        }},
+    }
+    <b>return</b> ui.Page{
+        Title: "Notes",
+        Groups: []ui.Group{{
+            Title: "New note",
+            Items: []ui.Elem{
+                ui.Form{
+                    Name: "note",
+                    FieldGroups: []ui.FieldGroup{{
+                        Fields: []ui.Field{
+                            {Name: "title", Label: "Title", Required: true},
+                            {Name: "body", Label: "Note", Required: true},
+                        },
+                    }},
+                },
+                ui.ActionPicker{
+                    Name: "noteActions",
+                    Actions: []ui.Action{{
+                        Name:  "add",
+                        Label: "Add",
+                        Form:  "note",
+                        OnClick: <b>func</b>(c *ui.Context) {
+                            title, _ := c.Input("note", "title")
+                            body, _ := c.Input("note", "body")
+                            list.Rows = append(list.Rows, []string{title, body})
+                            c.ClearInput("note", "title")
+                            c.ClearInput("note", "body")
+                        },
+                    }},
+                },
+                list,
+            },
+        }},
+    }
+}</pre>
+            <p class="justify">
+                The form's name is <code>note</code>. Field names are
+                unique inside that form. Both fields are required. An empty
+                Title or Note is rejected, and the error is shown on the
+                field. The zero field kind is text. The other kinds are
+                integer, decimal, selection, date, time, date-and-time, and
+                boolean.
+            </p>
+            <p class="justify">
+                The button lives on an action picker. <code>Form</code> set
+                to <code>"note"</code> ties the button to that form:
+                <code>OnClick</code> runs when every field is valid.
+                Otherwise the page is drawn again with the errors.
+                After a successful add, <code>ClearInput</code> empties the
+                two fields. Widget names are unique on the page, and a name
+                must contain no slash. A missing name or a duplicate is
+                reported when the page is rendered.
+            </p>
+            <p class="justify">
+                <code>OnClick</code> runs while the view is locked. It
+                returns before any other goroutine uses the
+                <code>Context</code>.
+            </p>
+
+            <h3>The about page</h3>
+            <p class="justify">
+                <code>about/page.go</code> is served at <code>/about</code>.
+                <code>Value</code> is the text already in the field.
+                <code>ReadOnly</code> ignores an edit and draws the stored
+                value again.
+            </p>
+            <p class="file">about/page.go</p>
+            <pre><b>package</b> about
+
+<b>import</b> "bolero/ui"
+
+<b>const</b> PageTitle = "About"
+<b>const</b> PageOrder = 2
+
+<b>func</b> Page(c *ui.Context) ui.Page {
+    <b>return</b> ui.Page{
+        Title: "About",
+        Groups: []ui.Group{{
+            Title: "This desk",
+            Items: []ui.Elem{
+                ui.Form{
+                    Name: "info",
+                    FieldGroups: []ui.FieldGroup{{
+                        Fields: []ui.Field{
+                            {
+                                Name:     "kept",
+                                Label:    "Notes",
+                                Value:    "Kept in this browser tab",
+                                ReadOnly: true,
+                            },
+                        },
+                    }},
+                },
+            },
+        }},
+    }
+}</pre>
+            <p class="justify">
+                A page file may be <code>page.go</code> or
+                <code>page.bo</code>. The function is the same either way.
+                These directories are never pages: <code>internal</code>,
+                <code>testdata</code>, <code>vendor</code>, names that start
+                with a dot or an underscore, the module root, and any
+                package named <code>main</code>.
+            </p>
+
+            <h3>Run it</h3>
+            <p>From the <code>desk</code> directory:</p>
+            <pre>go run .</pre>
+            <p class="justify">
+                The process logs
+                <code>listening on http://127.0.0.1:8080</code>.
+                Open that address.
+            </p>
+            <p class="justify">
+                <code>/</code> shows the name Desk and the side navigation,
+                with no groups. <code>/notes</code> is the form.
+                <code>/about</code> is the read-only page. The navigation
+                lists Notes, then About.
+            </p>
+            <p class="justify">
+                Leave a field empty and press Add. The field shows
+                <code>required</code>, and the table stays empty. Fill both
+                fields and press Add. A row appears, and the fields clear.
+                A click on a column header sorts the rows on screen. The
+                order stored in <code>Rows</code> stays the order the page
+                appended. A second browser tab has its own empty table.
+            </p>
+            <p>
+                Interrupt, <code>SIGTERM</code>, or <code>SIGQUIT</code>
+                stops the process.
+            </p>
+
+            <h3>How a page stays in sync</h3>
+            <p class="justify">
+                The server renders the page to HTML. A field change or a
+                button click goes back over a WebSocket, and the reply
+                replaces the markup for that part of the page. The browser
+                sends a field when it is left, and a button when it is
+                clicked. It does not send each keystroke.
+            </p>
+            <p class="justify">
+                The session cookie is <code>bolero_session</code>. Its value
+                is 32 random bytes, hex-encoded, and the cookie is
+                <code>HttpOnly</code> and <code>SameSite=Lax</code>.
+                <code>Secure</code> is set when the request arrived on TLS.
+                A session with no requests for 12 hours is dropped. The
+                store is in memory.
+            </p>
+            <p class="justify">
+                There is no login in this version, so every page is served
+                to whoever can open the server. The default address is
+                loopback. HTML is escaped. A panic in <code>Page</code> or
+                in a handler is recovered: the stack is logged, and the
+                page shows the panic value.
+            </p>
+            <p class="justify">
+                A record id is a query parameter. <code>Page</code> reads it
+                with <code>c.Query().Get("id")</code>, so
+                <code>/notes?id=42</code> is one note.
+                <code>/notes/42</code> is a different URL. This desk has no
+                package there, so that path is a 404 in the same
+                navigation. A package in <code>notes/archive</code> would
+                be served at <code>/notes/archive</code>.
+            </p>
+        </main>
+        <footer>
+            <article>
+                <p class="song">
+                    K'o da silazi k nama sa zvijezda<br>
+                    još nema ni ime i bubnja u tami
+                </p>
+                <p>Bolero 2026</p>
+            </article>
+        </footer>
+    </body>
+</html>
