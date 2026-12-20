@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Reference — Bolero</title>
+        <meta name="theme-color" content="#291720" />
+        <link rel="stylesheet" href="style.css">
+    </head>
+
+    <body>
+        <header>
+            <h1><a href="index.html">Bolero</a></h1>
+            <nav>
+                <a href="index.html">Language</a>
+                <a href="tutorial.html">Tutorial</a>
+                <a href="reference.html" aria-current="page">Reference</a>
+                <a href="download.html">Download</a>
+            </nav>
+        </header>
+        <main>
+            <h2>Reference</h2>
+            <p class="justify">
+                Bolero is Go with additions. Everything in the
+                <a href="https://go.dev/ref/spec">Go specification</a>
+                holds, and this page describes only what Bolero changes. It
+                follows the current toolchain: a feature appears here once
+                it is implemented. Features that are still planned are on
+                the <a href="index.html">language page</a>.
+            </p>
+            <p class="justify">
+                Grammar is written in the same
+                <a href="https://go.dev/ref/spec#Notation">EBNF notation</a>
+                as the Go specification, and extends its productions.
+            </p>
+            <ul>
+                <li><a href="#files">Source files</a></li>
+                <li><a href="#tokens">Keywords and operators</a></li>
+                <li><a href="#enums">Enum types</a></li>
+                <li><a href="#properties">Static properties</a></li>
+                <li><a href="#descriptors">Field descriptors</a></li>
+                <li><a href="#visibility">Go and Bolero in one program</a></li>
+                <li><a href="#grammar">Grammar summary</a></li>
+            </ul>
+
+            <h3 id="files">Source files</h3>
+            <p class="justify">
+                Bolero source files have the extension <code>.bo</code>, and
+                Bolero test files end in <code>_test.bo</code>. Bolero syntax
+                is recognized only in <code>.bo</code> files. A
+                <code>.go</code> file is compiled exactly as the Go release
+                Bolero is based on compiles it, so the standard library and
+                every Go module keep working.
+            </p>
+            <p class="justify">
+                A package may contain both kinds of files. The
+                <code>bolero</code> command builds, runs, tests, vets and
+                formats <code>.bo</code> files like <code>.go</code> files,
+                and build constraints (<code>//go:build</code>) and file name
+                suffixes such as <code>_linux</code> apply to them in the
+                same way.
+            </p>
+            <p class="justify">Two Go constructs are not allowed in Bolero files:</p>
+            <ul>
+                <li>
+                    cgo. A <code>.bo</code> file cannot
+                    <code>import "C"</code>. Put the cgo code in a
+                    <code>.go</code> file of the same package, and call it
+                    from Bolero.
+                </li>
+                <li>
+                    Struct tags. Use <a href="#properties">static
+                    properties</a> instead.
+                </li>
+            </ul>
+
+            <h3 id="tokens">Keywords and operators</h3>
+            <p class="justify">
+                Bolero files have one keyword more than Go files,
+                and two more operators:
+            </p>
+            <pre><b>enum</b>    enum types
+::      enum values and field descriptors: Color::Red, Person::Name
+@       static properties: Person@Table, Person::Name@MaxLength</pre>
+            <p class="justify">
+                Because <code>enum</code> is a keyword, a Bolero file cannot
+                use <code>enum</code> as an identifier. That includes a
+                lowercase <code>enum</code> declared in a Go file of the same
+                package, and an imported package named <code>enum</code>. In
+                Go files, <code>enum</code> is an ordinary identifier, and
+                <code>::</code> and <code>@</code> are not tokens.
+            </p>
+
+            <h3 id="enums">Enum types</h3>
+            <p class="justify">
+                An enum type is a defined type with a fixed list of named
+                values. A value of an enum type is always one of those
+                values.
+            </p>
+            <pre>Type      = ... | EnumType .
+EnumType  = "enum" "{" { EnumValue ";" } "}" .
+EnumValue = identifier [ PropertyBlock ] .
+
+PrimaryExpr = ... | PrimaryExpr "::" identifier .</pre>
+            <p class="justify">
+                Values are separated by newlines or semicolons. An enum type
+                must have at least one value, and value names must be
+                distinct. Enum types can only appear in a type declaration,
+                as in <code>type Status enum {...}</code>: not in an alias
+                declaration, not as an anonymous type, and not with type
+                parameters. Enum types may be declared inside a function.
+                <a href="#properties">Property blocks</a> are optional.
+            </p>
+            <p class="file">shop/status.bo</p>
+            <pre><b>package</b> shop
+
+<b>type</b> Status <b>enum</b> {
+    Draft
+    Active
+    Archived
+}
+
+<b>func</b> (s Status) Visible() <b>bool</b> {
+    <b>return</b> s != Status::Archived
+}
+
+<b>func</b> Describe(s Status) <b>string</b> {
+    <b>switch</b> s {
+    <b>case</b> Status::Draft:
+        <b>return</b> "not published"
+    <b>case</b> Status::Active, Status::Archived:
+        <b>return</b> "published"
+    }
+    <b>return</b> ""
+}
+
+<b>func</b> CountVisible() <b>int</b> {
+    n := 0
+    <b>for</b> s := <b>range</b> Status {
+        <b>if</b> s.Visible() {
+            n++
+        }
+    }
+    <b>return</b> n
+}
+
+<b>func</b> FromCode(code <b>int</b>) Status {
+    <b>return</b> Status(code)
+}</pre>
+
+            <h4>Values</h4>
+            <p class="justify">
+                <code>T::V</code> is the value <code>V</code> of the enum
+                type <code>T</code>. <code>T</code> may be qualified, as in
+                <code>shop.Status::Active</code>. The values are constants
+                of type <code>T</code>, numbered from 0 in declaration
+                order, and the underlying type of every enum type is
+                <code>int</code>. So <code>int(Status::Archived)</code> is 2.
+                Enum values cannot be named without their type: there is no
+                bare <code>Active</code>.
+            </p>
+
+            <h4>Conversions</h4>
+            <p class="justify">
+                Untyped constants are not converted to an enum type
+                implicitly: <code>var s Status = 1</code> is an error. An
+                explicit conversion <code>Status(x)</code> accepts only
+                integers:
+            </p>
+            <ul>
+                <li>
+                    A constant must be the number of a value.
+                    <code>Status(3)</code> does not compile.
+                </li>
+                <li>
+                    A non-constant integer is checked at run time. If it is
+                    not the number of a value, the conversion panics with
+                    <code>runtime error: 7 is not a value of enum shop.Status</code>.
+                </li>
+                <li>
+                    Floating-point numbers, strings and other types cannot
+                    be converted to an enum type.
+                </li>
+            </ul>
+            <p class="justify">
+                Conversions from an enum type to an integer type are allowed,
+                as for any defined integer type.
+            </p>
+
+            <h4>Operators</h4>
+            <p class="justify">
+                Only comparison operators are defined on enum types:
+                <code>==</code>, <code>!=</code>, <code>&lt;</code>,
+                <code>&lt;=</code>, <code>&gt;</code> and
+                <code>&gt;=</code>, comparing values in declaration order.
+                Arithmetic, bitwise and shift operators, unary
+                <code>-</code> and <code>^</code>, <code>++</code>,
+                <code>--</code> and compound assignments are errors. An enum
+                value can index an array, a slice or a string.
+            </p>
+
+            <h4>Switch statements</h4>
+            <p class="justify">
+                An expression switch on an enum value must have a case for
+                every value of the enum, or a <code>default</code> clause.
+                Only constant case expressions count. A missing value is a
+                compile error:
+            </p>
+            <pre>switch on Status has no case for Archived and no default case</pre>
+            <p class="justify">
+                A switch without a tag (<code>switch { case s == ...: }</code>)
+                is not checked. A switch that covers every value is not yet a
+                terminating statement, so a function that returns from every
+                case still needs a final <code>return</code> or
+                <code>panic</code>, as in <code>Describe</code> above.
+            </p>
+
+            <h4>Iteration</h4>
+            <p class="justify">
+                <code>for v := range T</code> iterates over the values of the
+                enum type <code>T</code> in declaration order. <code>T</code>
+                is a type name, possibly qualified, and the loop has at most
+                one iteration variable, of type <code>T</code>.
+            </p>
+
+            <h4>The String method</h4>
+            <p class="justify">
+                Every enum type declared at package level gets a
+                <code>String() string</code> method, so
+                <code>fmt.Println(Status::Active)</code> prints
+                <code>Active</code>. It returns the value's
+                <code>Label</code> property when that property is a string,
+                and the value's name otherwise. If the package declares a
+                method named <code>String</code> on the type, with any
+                signature, no method is generated. Enum types declared inside
+                functions get no <code>String</code> method.
+            </p>
+
+            <h3 id="properties">Static properties</h3>
+            <p class="justify">
+                Static properties are constant metadata on struct types,
+                struct fields, enum types and enum values. They take the
+                place of struct tags. A property block follows the
+                declaration it describes.
+            </p>
+            <pre>PropertyBlock = "{" [ PropertyList [ "," ] ] "}" .
+PropertyList  = Property { "," Property } .
+Property      = identifier [ ":" Expression ] .
+
+TypeDef     = identifier [ TypeParameters ] Type [ PropertyBlock ] .
+FieldDecl   = IdentifierList Type [ PropertyBlock ] | EmbeddedField .
+PrimaryExpr = ... | PrimaryExpr "@" identifier .</pre>
+            <p class="file">shop/person.bo</p>
+            <pre><b>package</b> shop
+
+<b>import</b> "bolero/meta"
+
+<b>type</b> Person <b>struct</b> {
+    Name  <b>string</b> { Required, MaxLength: 50, Label: "Full name" }
+    Email <b>string</b> { MaxLength: 100, Label: "E-mail" }
+    Age   <b>uint</b>
+} { Table: "people" }
+
+<b>type</b> Level <b>enum</b> {
+    Basic { Label: "Basic plan" }
+    Premium { Label: "Premium plan", Price: 9.99 }
+} { Label: "Plan" }
+
+<b>const</b> (
+    PeopleTable = Person@Table           <span class="comment">// "people"</span>
+    NameLimit   = Person::Name@MaxLength <span class="comment">// 50</span>
+    PremiumCost = Level::Premium@Price   <span class="comment">// 9.99</span>
+)
+
+<b>func</b> Rename(p *Person, name <b>string</b>) <b>bool</b> {
+    <b>if</b> len(name) &gt; Person::Name@MaxLength {
+        <b>return</b> <b>false</b>
+    }
+    <b>var</b> f meta.Field[Person, <b>string</b>] = Person::Name
+    f.Set(p, name)
+    <b>return</b> <b>true</b>
+}</pre>
+
+            <h4>Property blocks</h4>
+            <p class="justify">
+                A property is a name, optionally followed by a colon and a
+                value. A property without a value is a flag:
+                <code>Required</code> means <code>Required: true</code>.
+                Properties are separated by commas, as in a composite
+                literal. When the closing brace is on a later line, the last
+                property needs a trailing comma too.
+            </p>
+            <p class="justify">
+                Each name appears at most once in a block, and
+                <code>_</code> is not a property name. Names are not drawn
+                from a fixed list. A misspelled name is reported where it is
+                read, not where it is declared. A value must be a constant:
+                a literal, a named constant, a constant expression or an
+                enum value. An untyped value must fit in its default type:
+                <code>Big: 1 &lt;&lt; 70</code> is an error because it does
+                not fit in <code>int</code>, while
+                <code>Big: uint64(1) &lt;&lt; 63</code> is allowed.
+            </p>
+            <p class="justify">A block can follow:</p>
+            <ul>
+                <li>the type of a named struct field;</li>
+                <li>the body of a struct or enum type, in its type declaration;</li>
+                <li>the name of an enum value.</li>
+            </ul>
+            <p class="justify">
+                Properties are allowed only on struct and enum types declared
+                at package level, without type parameters. A block applies to
+                one field: <code>A, B int { MaxLength: 5 }</code> is an
+                error. Embedded fields and the fields of anonymous structs
+                cannot have properties, and neither can alias declarations
+                or defined types that are not structs or enums, such as
+                <code>type Money int</code>.
+            </p>
+
+            <h4>Reading properties with @</h4>
+            <p class="justify">
+                <code>X@Name</code> is the value of the property
+                <code>Name</code> of what <code>X</code> names: a type
+                (<code>Person</code>, <code>shop.Person</code>), a field
+                (<code>Person::Name</code>) or an enum value
+                (<code>Level::Premium</code>). The result is a constant. An
+                untyped value stays untyped, so
+                <code>Person::Name@MaxLength</code> can be used as an
+                <code>int</code> or a <code>uint</code>. A typed value, such
+                as an enum value, keeps its type. <code>@</code> binds like a
+                selector, and reading a property needs no import.
+            </p>
+            <p class="justify">
+                Reading a property that was not declared is an error at the
+                read: <code>Person::Name has no property MaxLenght</code>.
+                <code>@</code> applies only to names of declarations, not to
+                values. To read the properties of a
+                <a href="#descriptors">descriptor</a> held in a variable, call
+                its <code>Properties</code> method.
+            </p>
+
+            <h4>At run time</h4>
+            <p class="justify">
+                The package <code>bolero/meta</code> provides the same
+                properties at run time:
+            </p>
+            <pre><b>func</b> TypeProperties[T <b>any</b>]() Properties
+<b>func</b> ValueProperties[E ~<b>int</b>](v E) Properties
+
+<b>func</b> (p Properties) Names() []<b>string</b>
+<b>func</b> (p Properties) Lookup(name <b>string</b>) (<b>any</b>, <b>bool</b>)</pre>
+            <p class="justify">
+                <code>TypeProperties</code> returns the properties of a struct
+                or enum type, and <code>ValueProperties</code> those of an
+                enum value. <code>Names</code> lists the names in declaration
+                order. An untyped value is stored with its default type
+                (<code>int</code>, <code>float64</code>,
+                <code>complex128</code>, <code>string</code> or
+                <code>bool</code>; an untyped rune becomes
+                <code>int32</code>), and a typed value keeps its type.
+            </p>
+            <p class="justify">
+                The properties are registered when the declaring package is
+                initialized. An importing package can read them anywhere,
+                including in variable initializers. In the declaring
+                package, a variable initializer runs before that
+                registration and sees no properties.
+            </p>
+
+            <h3 id="descriptors">Field descriptors</h3>
+            <p class="justify">
+                For a struct type <code>T</code> with a field <code>F</code>
+                of type <code>FT</code>, the expression <code>T::F</code> is a
+                value of type <code>meta.Field[T, FT]</code>. A file that
+                uses <code>T::F</code> as a value must import
+                <code>"bolero/meta"</code>. <code>T::F@Name</code> reads a
+                property without that import.
+            </p>
+            <pre><b>func</b> (f Field[S, T]) Name() <b>string</b>
+<b>func</b> (f Field[S, T]) Get(s S) T
+<b>func</b> (f Field[S, T]) Set(s *S, v T)
+<b>func</b> (f Field[S, T]) Properties() Properties</pre>
+            <p class="justify">
+                Descriptors are comparable: <code>f == Person::Name</code>.
+                Promoted fields work. If <code>Employee</code> embeds
+                <code>Person</code>, <code>Employee::Name</code> describes
+                the promoted field, with the properties of
+                <code>Person.Name</code>. Unexported fields follow Go's
+                visibility rules. On an enum type, <code>::</code> still
+                names a value: <code>Status::Active</code> is not a
+                descriptor.
+            </p>
+
+            <h3 id="visibility">Go and Bolero in one program</h3>
+            <p class="justify">
+                Bolero files can use everything declared in Go files, in
+                their own package and in every imported package. Go files
+                cannot use anything declared in Bolero files: not types,
+                functions, variables or constants, and not methods that a
+                Bolero file declares on a Go type. The rule holds within one
+                package, across packages, and in <code>bolero vet</code>:
+            </p>
+            <p class="file">shop/legacy.go</p>
+            <pre><b>package</b> shop
+
+<b>func</b> Discount(price <b>float64</b>) <b>float64</b> { <b>return</b> price * 0.9 }
+
+<b>var</b> _ = Person{} <span class="comment">// error: Person is declared in a Bolero file and cannot be used in Go files</span></pre>
+            <p class="justify">
+                Only uses written in the Go file are checked. A Go value may
+                still satisfy an interface through a method declared in a
+                Bolero file. Code generated for Bolero declarations has to
+                be generated as a <code>.bo</code> file.
+            </p>
+            <p class="justify">
+                Every package that contains a Bolero file depends on
+                <code>bolero/meta</code>, the way every Go package depends on
+                <code>runtime</code>. Source files still import it
+                explicitly wherever they write <code>meta.</code> or use a
+                field descriptor.
+            </p>
+
+            <h3 id="grammar">Grammar summary</h3>
+            <p class="justify">
+                These productions are added to the Go grammar, or replace
+                the Go production of the same name. They apply only in
+                Bolero files.
+            </p>
+            <pre>Type          = ... | EnumType .
+EnumType      = "enum" "{" { EnumValue ";" } "}" .
+EnumValue     = identifier [ PropertyBlock ] .
+
+TypeSpec      = AliasDecl | TypeDef .
+TypeDef       = identifier [ TypeParameters ] Type [ PropertyBlock ] .
+FieldDecl     = IdentifierList Type [ PropertyBlock ] | EmbeddedField .
+
+PropertyBlock = "{" [ PropertyList [ "," ] ] "}" .
+PropertyList  = Property { "," Property } .
+Property      = identifier [ ":" Expression ] .
+
+PrimaryExpr   = ... | PrimaryExpr "::" identifier | PrimaryExpr "@" identifier .</pre>
+            <p class="justify">
+                Struct fields take no tag in Bolero files. The compiler, not
+                the grammar, checks the restrictions described above: where
+                property blocks are allowed, and that enum types appear only
+                in type definitions.
+            </p>
+        </main>
+        <footer>
+            <article>
+                <p class="song">
+                    K'o da silazi k nama sa zvijezda<br>
+                    još nema ni ime i bubnja u tami
+                </p>
+                <p>Bolero 2026</p>
+            </article>
+        </footer>
+    </body>
+</html>

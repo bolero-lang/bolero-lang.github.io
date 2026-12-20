@@ -75,6 +75,11 @@ h3 {
   color: var(--color-crimson-1);
 }
 
+h4 {
+  color: var(--color-crimson-2);
+  margin-bottom: 0.5rem;
+}
+
 main {
   background-color: white;
   max-width: var(--content-width);
