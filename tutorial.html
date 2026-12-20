@@ -35,11 +35,11 @@
             <p>The finished project looks like this:</p>
             <pre>desk/
     app.json
-    main.go
+    main.bo
     about/
-        page.go
+        page.bo
     notes/
-        page.go</pre>
+        page.bo</pre>
 
             <h3>Install the toolchain</h3>
             <p class="justify">
@@ -110,7 +110,7 @@ bolero mod init example.com/desk</pre>
             </p>
 
             <h3>The server</h3>
-            <p class="file">main.go</p>
+            <p class="file">main.bo</p>
             <pre><b>package</b> main
 
 <b>import</b> "bolero/ui"
@@ -130,13 +130,13 @@ bolero mod init example.com/desk</pre>
                 module, the bolero command finds every package that declares
                 <code>Page</code> and registers it. <code>bolero run .</code>
                 and <code>bolero build</code> do this. A command that names
-                only <code>main.go</code> compiles that one file, and the
+                only <code>main.bo</code> compiles that one file, and the
                 pages are absent.
             </p>
 
             <h3>The notes page</h3>
             <p class="justify">
-                Create <code>notes/page.go</code>. The package directory,
+                Create <code>notes/page.bo</code>. The package directory,
                 with the module path removed, is the URL
                 <code>/notes</code>.
             </p>
@@ -153,7 +153,7 @@ bolero mod init example.com/desk</pre>
                 replaces <code>list.Rows</code>, so <code>list</code> has
                 to be the table stored in the page.
             </p>
-            <p class="file">notes/page.go</p>
+            <p class="file">notes/page.bo</p>
             <pre><b>package</b> notes
 
 <b>import</b> "bolero/ui"
@@ -231,12 +231,12 @@ bolero mod init example.com/desk</pre>
 
             <h3>The about page</h3>
             <p class="justify">
-                <code>about/page.go</code> is served at <code>/about</code>.
+                <code>about/page.bo</code> is served at <code>/about</code>.
                 <code>Value</code> is the text already in the field.
                 <code>ReadOnly</code> ignores an edit and draws the stored
                 value again.
             </p>
-            <p class="file">about/page.go</p>
+            <p class="file">about/page.bo</p>
             <pre><b>package</b> about
 
 <b>import</b> "bolero/ui"
@@ -268,9 +268,10 @@ bolero mod init example.com/desk</pre>
     }
 }</pre>
             <p class="justify">
-                A page file may be <code>page.go</code> or
-                <code>page.bo</code>. The function is the same either way.
-                These directories are never pages: <code>internal</code>,
+                A page file may also be <code>page.go</code>, as long as it
+                uses no Bolero features: <code>.go</code> files are plain
+                Go, and they cannot use declarations from
+                <code>.bo</code> files. These directories are never pages: <code>internal</code>,
                 <code>testdata</code>, <code>vendor</code>, names that start
                 with a dot or an underscore, the module root, and any
                 package named <code>main</code>.
