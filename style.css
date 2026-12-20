@@ -219,6 +219,41 @@ footer > article {
   font-style: italic;
 }
 
+.downloads {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin: 2rem 0;
+}
+
+.downloads > a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1rem 0.5rem;
+  border: 1px solid var(--color-crimson-2);
+  border-radius: 2px;
+  background-color: #f8f3f6;
+  color: var(--color-crimson-1);
+  text-decoration: none;
+}
+
+.downloads > a:hover,
+.downloads > a:focus-visible {
+  background-color: var(--color-crimson-1);
+  color: white;
+}
+
+.downloads b {
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+
+.downloads code {
+  font-size: 0.8rem;
+}
+
 @media screen and (max-width: 800px) {
   .columns {
     flex-direction: column;
@@ -234,5 +269,9 @@ footer > article {
   .tabs {
     max-width: unset;
     flex-grow: unset;
+  }
+
+  .downloads {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

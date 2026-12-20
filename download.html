@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Download — Bolero</title>
+        <meta name="theme-color" content="#291720" />
+        <link rel="stylesheet" href="style.css">
+    </head>
+
+    <body>
+        <header>
+            <h1><a href="index.html">Bolero</a></h1>
+            <nav>
+                <a href="index.html">Language</a>
+                <a href="tutorial.html">Tutorial</a>
+                <a href="download.html" aria-current="page">Download</a>
+            </nav>
+        </header>
+        <main>
+            <h2>Download</h2>
+            <p class="justify">
+                Bolero is in early alpha. Every change to the compiler is
+                tested and published as a new release, so the links below
+                always point to the latest release on GitHub.
+            </p>
+            <section class="downloads">
+                <a href="https://github.com/ubavic/bolero/releases/latest/download/bolero-linux-amd64.tar.gz">
+                    <b>Linux</b>
+                    <span>AMD64</span>
+                    <code>bolero-linux-amd64.tar.gz</code>
+                </a>
+                <a href="https://github.com/ubavic/bolero/releases/latest/download/bolero-linux-arm64.tar.gz">
+                    <b>Linux</b>
+                    <span>ARM</span>
+                    <code>bolero-linux-arm64.tar.gz</code>
+                </a>
+                <a href="https://github.com/ubavic/bolero/releases/latest/download/bolero-darwin-arm64.tar.gz">
+                    <b>Mac</b>
+                    <span>ARM</span>
+                    <code>bolero-darwin-arm64.tar.gz</code>
+                </a>
+                <a href="https://github.com/ubavic/bolero/releases/latest/download/bolero-windows-amd64.zip">
+                    <b>Windows</b>
+                    <span>AMD64</span>
+                    <code>bolero-windows-amd64.zip</code>
+                </a>
+            </section>
+            <p class="justify">
+                The release also has the
+                <a href="https://github.com/ubavic/bolero/releases/latest/download/bolero-src.tar.gz">source archive</a>
+                and
+                <a href="https://github.com/ubavic/bolero/releases/latest/download/SHA256SUMS"><code>SHA256SUMS</code></a>,
+                the checksum of every archive. Release notes and earlier
+                releases are on the
+                <a href="https://github.com/ubavic/bolero/releases">releases page</a>.
+            </p>
+
+            <h3>Install</h3>
+            <p class="justify">
+                Each archive contains a <code>go</code> directory, with the
+                <code>bolero</code> and <code>bolerofmt</code> commands in
+                <code>go/bin</code>. Unpack it and put that directory first
+                on <code>PATH</code>. On Linux and Mac:
+            </p>
+            <pre>tar -xzf bolero-linux-amd64.tar.gz
+export PATH="$PWD/go/bin:$PATH"
+bolero version</pre>
+            <p class="justify">
+                On Windows, in PowerShell:
+            </p>
+            <pre>tar -xf bolero-windows-amd64.zip
+$env:Path = "$PWD\go\bin;$env:Path"
+bolero version</pre>
+            <p class="justify">
+                <code>bolero version</code> reports the Go release Bolero
+                is based on, for example <code>bolero version go1.27.5
+                linux/amd64</code>. Bolero reads its own
+                <code>BOLERO_*</code> variables and ignores the
+                <code>GO*</code> ones, so it can sit next to an installed Go.
+            </p>
+
+            <h3>Check the download</h3>
+            <p class="justify">
+                Download <code>SHA256SUMS</code> into the same directory as
+                the archive. On Linux:
+            </p>
+            <pre>sha256sum --ignore-missing -c SHA256SUMS</pre>
+            <p>On Mac:</p>
+            <pre>shasum -a 256 --ignore-missing -c SHA256SUMS</pre>
+
+            <h3>Build from source</h3>
+            <p class="justify">
+                For other systems, unpack the source archive and build it
+                with Go 1.24.6 or newer:
+            </p>
+            <pre>tar -xzf bolero-src.tar.gz
+cd go/src
+GOROOT_BOOTSTRAP=/path/to/go ./make.bash</pre>
+            <p class="justify">
+                The commands are then in <code>go/bin</code>. Next,
+                <a href="tutorial.html">A small application</a> builds a
+                first project.
+            </p>
+        </main>
+        <footer>
+            <article>
+                <p class="song">
+                    K'o da silazi k nama sa zvijezda<br>
+                    još nema ni ime i bubnja u tami
+                </p>
+                <p>Bolero 2026</p>
+            </article>
+        </footer>
+    </body>
+</html>
