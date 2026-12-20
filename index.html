@@ -41,8 +41,8 @@
                     </p>
                     <p>
                         A value of an enum type is always one of its declared
-                        variants — illegal states are unrepresentable, and
-                        the compiler, not a code review, guarantees that
+                        variants. Illegal states are unrepresentable, and
+                        the compiler guarantees that
                         every case is handled.
                     </p>
                     <p>
@@ -73,9 +73,7 @@
 }</pre>
                     </article>
                     <article>
-                        <pre><span class="comment">// The compiler checks that every value is
-// handled, unless there is a default clause.</span>
-<b>func</b> (c Color) Paint() {
+                        <pre><b>func</b> (c Color) Paint() {
     <b>switch</b> c {
     <b>case</b> Color::Red:
         fmt.Println("rose")
