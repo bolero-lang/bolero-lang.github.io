@@ -231,6 +231,10 @@ footer > article {
   margin: 2rem 0;
 }
 
+.downloads.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .downloads > a {
   display: flex;
   flex-direction: column;
@@ -276,7 +280,8 @@ footer > article {
     flex-grow: unset;
   }
 
-  .downloads {
+  .downloads,
+  .downloads.three {
     grid-template-columns: repeat(2, 1fr);
   }
 }

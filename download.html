@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Download — Bolero</title>
+        <title>Get Bolero — Bolero</title>
         <meta name="theme-color" content="#291720" />
         <link rel="stylesheet" href="style.css">
     </head>
@@ -15,14 +15,146 @@
                 <a href="index.html">Language</a>
                 <a href="tutorial.html">Tutorial</a>
                 <a href="reference.html">Reference</a>
-                <a href="download.html" aria-current="page">Download</a>
+                <a href="download.html" aria-current="page">Get Bolero</a>
             </nav>
         </header>
         <main>
-            <h2>Download</h2>
+            <h2>Get Bolero</h2>
             <p class="justify">
                 Bolero is in early alpha. Every change to the compiler is
-                tested and published as a new release, so the links below
+                tested and published as a new release. The easiest way to
+                install it is <b>boleroup</b>, the Bolero installer. It is
+                a single program for Linux, Mac and Windows. It finds the
+                toolchains and editors on your computer, and installs the
+                compiler, the <code>bolerols</code> language server and
+                the editor extension. It can keep several compiler
+                versions side by side and switch between them.
+            </p>
+
+            <h3>Install with boleroup</h3>
+            <p class="justify">
+                Download boleroup for your computer:
+            </p>
+            <section class="downloads three">
+                <a href="https://github.com/bolero-lang/boleroup/releases/latest/download/boleroup-linux-amd64">
+                    <b>Linux</b>
+                    <span>AMD64</span>
+                    <code>boleroup-linux-amd64</code>
+                </a>
+                <a href="https://github.com/bolero-lang/boleroup/releases/latest/download/boleroup-linux-arm64">
+                    <b>Linux</b>
+                    <span>ARM</span>
+                    <code>boleroup-linux-arm64</code>
+                </a>
+                <a href="https://github.com/bolero-lang/boleroup/releases/latest/download/boleroup-windows-amd64.exe">
+                    <b>Windows</b>
+                    <span>AMD64</span>
+                    <code>boleroup-windows-amd64.exe</code>
+                </a>
+                <a href="https://github.com/bolero-lang/boleroup/releases/latest/download/boleroup-darwin-arm64">
+                    <b>Mac</b>
+                    <span>Apple silicon</span>
+                    <code>boleroup-darwin-arm64</code>
+                </a>
+                <a href="https://github.com/bolero-lang/boleroup/releases/latest/download/boleroup-darwin-amd64">
+                    <b>Mac</b>
+                    <span>Intel</span>
+                    <code>boleroup-darwin-amd64</code>
+                </a>
+                <a href="https://github.com/bolero-lang/boleroup/releases/latest/download/boleroup-windows-arm64.exe">
+                    <b>Windows</b>
+                    <span>ARM</span>
+                    <code>boleroup-windows-arm64.exe</code>
+                </a>
+            </section>
+            <p class="justify">
+                Or download and start it from a terminal. On Linux:
+            </p>
+            <pre>curl -fLo boleroup https://github.com/bolero-lang/boleroup/releases/latest/download/boleroup-linux-amd64
+chmod +x boleroup
+./boleroup</pre>
+            <p class="justify">
+                On a Mac, use <code>boleroup-darwin-arm64</code> (or
+                <code>boleroup-darwin-amd64</code> on an Intel Mac).
+                boleroup is not signed yet, so macOS refuses to open a
+                copy downloaded with a browser; run
+                <code>xattr -d com.apple.quarantine boleroup</code> first.
+                Files downloaded with <code>curl</code> are not affected.
+                On Windows, in PowerShell:
+            </p>
+            <pre>Invoke-WebRequest -OutFile boleroup.exe https://github.com/bolero-lang/boleroup/releases/latest/download/boleroup-windows-amd64.exe
+.\boleroup.exe</pre>
+
+            <h4>Set up Bolero</h4>
+            <p class="justify">
+                boleroup shows what it found: the Bolero compiler and
+                language server, your editors, whether Bolero is on
+                <code>PATH</code>, and Go, if it is installed. Bolero does
+                not need Go. Move with the arrow keys and press Enter on a
+                row:
+            </p>
+            <ol class="justify">
+                <li>
+                    <b>Compiler</b> lists the releases. Choose one, usually
+                    the latest, and boleroup downloads it, checks it
+                    against the release's checksums and makes it the
+                    active version. Choose another version later to switch,
+                    or press <code>x</code> to remove one.
+                </li>
+                <li>
+                    <b>Language server</b> installs <code>bolerols</code>,
+                    which gives editors completion, diagnostics and
+                    navigation in <code>.bo</code> files.
+                </li>
+                <li>
+                    Each editor that runs VS Code extensions (Visual Studio
+                    Code, VSCodium, Cursor, Windsurf) installs or updates
+                    the Bolero extension. Other editors, such as Neovim,
+                    Helix or Zed, have no extension yet; configure them to
+                    run <code>bolerols</code> as the language server for
+                    <code>.bo</code> files.
+                </li>
+                <li>
+                    <b>PATH</b> adds Bolero to <code>PATH</code>, and copies
+                    boleroup there too. Open a new terminal, and
+                    <code>bolero version</code> reports the Go release Bolero
+                    is based on, for example <code>bolero version go1.27.5
+                    linux/amd64</code>.
+                </li>
+            </ol>
+            <p class="justify">
+                The language server and the extension have no releases
+                yet. boleroup shows them as unavailable until they are
+                published, and installs them from then on.
+            </p>
+
+            <h4>From scripts</h4>
+            <p class="justify">
+                The same steps work without the interactive screen, for
+                example on a build server:
+            </p>
+            <pre>boleroup install compiler     <span class="comment"># the latest, or a version from boleroup versions</span>
+boleroup install ls
+boleroup install extension    <span class="comment"># or name editors: boleroup install extension code</span>
+boleroup path
+boleroup status</pre>
+            <p class="justify">
+                Everything goes into <code>~/.bolero</code>
+                (<code>%USERPROFILE%\.bolero</code> on Windows), or into
+                the directory named by <code>BOLEROUP_HOME</code>. Bolero
+                reads its own <code>BOLERO_*</code> variables and ignores
+                the <code>GO*</code> ones, so it can sit next to an
+                installed Go. To uninstall, delete that directory and the
+                line that boleroup added to your shell profile. The
+                <a href="https://github.com/bolero-lang/boleroup">boleroup
+                repository</a> describes every command.
+            </p>
+
+            <hr>
+
+            <h3>Manual installation</h3>
+            <p class="justify">
+                You can also install the compiler by hand. The links below
                 always point to the latest release on GitHub.
             </p>
             <section class="downloads">
@@ -57,7 +189,7 @@
                 <a href="https://github.com/ubavic/bolero/releases">releases page</a>.
             </p>
 
-            <h3>Install</h3>
+            <h4>Install</h4>
             <p class="justify">
                 Each archive contains a <code>go</code> directory, with the
                 <code>bolero</code> and <code>bolerofmt</code> commands in
@@ -73,15 +205,8 @@ bolero version</pre>
             <pre>tar -xf bolero-windows-amd64.zip
 $env:Path = "$PWD\go\bin;$env:Path"
 bolero version</pre>
-            <p class="justify">
-                <code>bolero version</code> reports the Go release Bolero
-                is based on, for example <code>bolero version go1.27.5
-                linux/amd64</code>. Bolero reads its own
-                <code>BOLERO_*</code> variables and ignores the
-                <code>GO*</code> ones, so it can sit next to an installed Go.
-            </p>
 
-            <h3>Check the download</h3>
+            <h4>Check the download</h4>
             <p class="justify">
                 Download <code>SHA256SUMS</code> into the same directory as
                 the archive. On Linux:
@@ -90,7 +215,7 @@ bolero version</pre>
             <p>On Mac:</p>
             <pre>shasum -a 256 --ignore-missing -c SHA256SUMS</pre>
 
-            <h3>Build from source</h3>
+            <h4>Build from source</h4>
             <p class="justify">
                 For other systems, unpack the source archive and build it
                 with Go 1.24.6 or newer:
