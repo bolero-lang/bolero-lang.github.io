@@ -40,6 +40,8 @@
                 <li><a href="#properties">Static properties</a></li>
                 <li><a href="#descriptors">Field descriptors</a></li>
                 <li><a href="#valuetypes">Predeclared types: decimal and uuid</a></li>
+                <li><a href="#models">Schemas and models</a></li>
+                <li><a href="#records">Record statements</a></li>
                 <li><a href="#visibility">Go and Bolero in one program</a></li>
                 <li><a href="#grammar">Grammar summary</a></li>
             </ul>
@@ -90,6 +92,19 @@
                 package, and an imported package named <code>enum</code>. In
                 Go files, <code>enum</code> is an ordinary identifier, and
                 <code>::</code> and <code>@</code> are not tokens.
+            </p>
+            <p class="justify">
+                The words of the data layer are contextual, so they remain
+                usable as names: <code>schema</code> and <code>model</code>
+                after <code>type Name</code>, <code>in</code> after them,
+                <code>sequence</code> after <code>var Name</code>,
+                <code>autoincrement</code> and <code>references</code> as a
+                field's type, <code>unique</code>, <code>index</code> and
+                <code>check</code> before a parenthesis in a model body,
+                <code>asc</code> and <code>desc</code> after a column, and
+                <code>with</code> before a handle. Prefix <code>@</code>
+                (<code>@Name</code>) is a column; postfix <code>@</code>
+                reads a property.
             </p>
 
             <h3 id="enums">Enum types</h3>
@@ -444,6 +459,101 @@ PrimaryExpr = ... | PrimaryExpr "@" identifier .</pre>
                 UUIDs that keys use.
             </p>
 
+            <h3 id="models">Schemas and models</h3>
+            <p class="justify">
+                A schema is a named set of models and sequences, and a model
+                is a type whose values are rows of one table. Both are
+                declared at package level. A model or sequence without
+                <code>in</code> belongs to <code>data.Default</code>.
+            </p>
+            <pre><b>type</b> Sales <b>schema</b>
+
+<b>type</b> City <b>model</b> <b>in</b> Sales {
+    Id   <b>autoincrement</b>
+    Name string { Required, MaxLength: 40 }
+
+    <b>unique</b> (@Name)
+}
+
+<b>type</b> Invoice <b>model</b> <b>in</b> Sales {
+    Id       uuid
+    City     <b>references</b> City.Name
+    Date     time.Time { Date }
+    Amount   decimal { Precision: 12, Scale: 2 }
+    Approver <b>references</b> Employee { Nullable, SetNull }
+
+    <b>index</b> ByDate (@Date <b>desc</b>)
+    <b>check</b> (@Amount &gt;= 0)
+}
+
+<b>var</b> InvoiceNo <b>sequence</b> <b>in</b> Sales { Start: 1000 }</pre>
+            <p class="justify">
+                A model's type is a struct type: its fields, then the system
+                fields <code>CreatedAt</code>, <code>ModifiedAt</code>
+                (<code>time.Time</code>) and <code>Version</code>
+                (<code>int64</code>). Every model declares the key
+                <code>Id</code>, of type <code>autoincrement</code> or
+                <code>uuid</code>. A field holds one value: a boolean, an
+                integer up to 64 bits (no <code>uint</code> or
+                <code>uint64</code>), a float, a string, <code>[]byte</code>,
+                <code>decimal</code>, <code>uuid</code>,
+                <code>time.Time</code> or an enum.
+                <code>references T</code> stores the key of model
+                <code>T</code>, and <code>references T.F</code> its unique
+                field <code>F</code>, with a foreign key. A
+                <code>Nullable</code> field is a pointer in Go; writing a
+                pointer type is an error.
+            </p>
+            <p class="justify">
+                Properties declare the rules of a field once:
+                <code>Required</code>, <code>Nullable</code>,
+                <code>MaxLength</code>, <code>Min</code>, <code>Max</code>,
+                <code>Precision</code> and <code>Scale</code> (required on a
+                decimal), <code>Default</code>, <code>Date</code>,
+                <code>Cascade</code> and <code>SetNull</code>, the SQL names
+                <code>Table</code> and <code>Column</code>, and
+                <code>Was</code> for renames. Wrong uses are compile errors.
+                Writes check them, and the database enforces them as
+                constraints too. In <code>check</code>, <code>@Name</code>
+                reads a column, other names must be constants, and
+                <code>==</code> and <code>!=</code> keep Go's meaning for
+                nil.
+            </p>
+            <p class="justify">
+                A sequence has type <code>data.Sequence[S]</code>, and
+                <code>InvoiceNo.Next(db)</code> takes its next number with no
+                gaps. <code>data.Open[Sales]("main")</code> names a database
+                of <code>config.json</code>. In development, a database
+                follows the compiled schema; <code>bolero release</code>
+                writes each release's snapshot and migration into
+                <code>migrations/</code>, and a release build applies them at
+                start-up.
+            </p>
+
+            <h3 id="records">Record statements</h3>
+            <pre>WithExpr = "with" Expression Mode Expression .
+Mode     = "insert" | "update" | "delete" | "upsert" .</pre>
+            <pre><b>var</b> Main = data.Open[Sales]("main")
+
+<b>func</b> AddCity(name string) (City, error) {
+    c := City{Name: name}
+    err := <b>with</b> Main <b>insert</b> c  <span class="comment">// sets c.Id, CreatedAt, ModifiedAt, Version</span>
+    <b>return</b> c, err
+}</pre>
+            <p class="justify">
+                The handle is a <code>data.DB[S]</code> or
+                <code>data.Tx[S]</code>, and the operand an addressable model
+                value of schema <code>S</code>, a pointer to one, or a slice
+                of them, written in one transaction. The result is an
+                <code>error</code>: a <code>*data.ValidationError</code> for
+                a broken property, a <code>*data.ConstraintError</code> for a
+                constraint the database rejects, <code>data.ErrConflict</code>
+                when <code>update</code> finds that the row changed since it
+                was read, and <code>data.ErrNotFound</code> when the row is
+                gone. <code>upsert</code> inserts, or updates the row with
+                the same key.
+            </p>
+
             <h3 id="visibility">Go and Bolero in one program</h3>
             <p class="justify">
                 Bolero files can use everything declared in Go files, in
@@ -494,7 +604,20 @@ PropertyBlock = "{" [ PropertyList [ "," ] ] "}" .
 PropertyList  = Property { "," Property } .
 Property      = identifier [ ":" Expression ] .
 
-PrimaryExpr   = ... | PrimaryExpr "::" identifier | PrimaryExpr "@" identifier .</pre>
+PrimaryExpr   = ... | PrimaryExpr "::" identifier | PrimaryExpr "@" identifier | WithExpr .
+
+TypeSpec      = identifier ( Type | SchemaType | ModelType ) .
+SchemaType    = "schema" .
+ModelType     = "model" [ "in" TypeName ] "{" { ModelElem ";" } "}" [ PropertyBlock ] .
+ModelElem     = FieldDecl | UniqueDecl | IndexDecl | CheckDecl .
+ColumnType    = Type | "autoincrement" | "references" TypeName [ "." identifier ] .
+UniqueDecl    = "unique" ColumnList .
+IndexDecl     = "index" [ identifier ] ColumnList .
+CheckDecl     = "check" "(" Expression ")" .
+ColumnList    = "(" ColumnRef [ "asc" | "desc" ] { "," ColumnRef [ "asc" | "desc" ] } [ "," ] ")" .
+ColumnRef     = "@" identifier { "." identifier } .
+SequenceType  = "sequence" [ "in" TypeName ] [ PropertyBlock ] .
+WithExpr      = "with" Expression ( "insert" | "update" | "delete" | "upsert" ) Expression .</pre>
             <p class="justify">
                 Struct fields take no tag in Bolero files. The compiler, not
                 the grammar, checks the restrictions described above: where

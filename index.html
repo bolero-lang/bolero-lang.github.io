@@ -321,8 +321,10 @@
                         ones.
                     </p>
                     <div class="status in-progress">
-                        Status: in progress; <code>decimal</code> and
-                        <code>uuid</code> are implemented
+                        Status: in progress; models, record statements,
+                        migrations, <code>decimal</code> and <code>uuid</code>
+                        are implemented, queries and <code>atomic</code> are
+                        planned
                     </div>
                 </article>
                 <article class="tabs">
@@ -360,8 +362,8 @@
 <span class="comment">// @ marks a column. since is a Go value,
 // sent as a bound parameter.</span>
 <b>func</b> TopCustomer(since time.Time) (string, error) {
-    q := <b>select</b> @Customer.Name
-        <b>from</b> Invoice
+    q := <b>from</b> Invoice
+        <b>select</b> @Customer.Name
         <b>where</b> @Date &gt;= since
         <b>group by</b> @Customer.Name
         <b>order by</b> sum(@Amount) <b>desc</b>
@@ -375,7 +377,7 @@
                         <pre><span class="comment">// The query is fixed at compile time;
 // filters, order and pages change at run time.</span>
 <b>func</b> Recent(since time.Time, page int) ([]Invoice, error) {
-    b := data.BrowseOf(<b>select</b> * <b>from</b> Invoice)
+    b := data.BrowseOf(<b>from</b> Invoice <b>select</b> *)
     b.Filter(data.Between(Invoice::Date, since, time.Now()))
     b.OrderBy(Invoice::Amount, data.Desc)
     b.Page(page, 50)
