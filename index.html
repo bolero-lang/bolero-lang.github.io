@@ -289,86 +289,109 @@
                     <h3>Data layer</h3>
                     <p>
                         Models describe persistent data directly in the
-                        language: references, computed aggregates, and
-                        constraints live next to the fields they concern.
+                        language. Each field is a column, and references,
+                        keys, indexes and constraints live next to the fields
+                        they concern. Models belong to a schema, and several
+                        databases can share one schema.
                     </p>
                     <p>
-                        Queries are written in Bolero itself and typechecked
-                        against the models. No SQL strings, no runtime
-                        surprises.
+                        Queries are SQL written in Bolero, typechecked against
+                        the models, with full editor support. <b>@</b> marks a
+                        column; every other name is a Go value, always sent as
+                        a bound parameter. No SQL strings, and the same query
+                        runs on PostgreSQL and SQLite.
                     </p>
                     <p>
-                        Transactions are a block construct: <code>atomic</code>
-                        commits on success and rolls back on error. First-class
-                        support for views, schemas, and indexes is also
-                        planned.
+                        <code>atomic</code> runs a block in one transaction: it
+                        commits at the end and rolls back on any error.
+                        Filters and sort orders that users pick at run time
+                        go through <code>data.Browse</code>.
+                    </p>
+                    <p>
+                        The schema lives in code. During development the
+                        database follows it; each release generates a
+                        migration that the application applies at start-up.
+                        Connections are read from <code>config.json</code>,
+                        and <code>*sql.DB</code> stays available.
                     </p>
                     <div class="status planned">
-                        Status: planned, syntax not fixed
+                        Status: planned, design agreed
                     </div>
                 </article>
                 <article class="tabs">
                     <header>
                         <label><input type="radio" name="tabs-query" checked />Models</label>
                         <label><input type="radio" name="tabs-query" />Queries</label>
+                        <label><input type="radio" name="tabs-query" />Tables</label>
                         <label><input type="radio" name="tabs-query" />Transactions</label>
                     </header>
                     <article>
-                        <pre><span class="comment">// A model maps to a database table.</span>
-<b>type</b> City <b>model</b> {
-    Id autoincrement
-    Name string {
-        Length: 20,
-    }
-    PostCode string
+                        <pre><b>type</b> Sales <b>schema</b>
+
+<span class="comment">// A model maps to a database table;
+// each field is a column.</span>
+<b>type</b> Customer <b>model</b> <b>in</b> Sales {
+    Id      <b>autoincrement</b>
+    Name    string { Required, MaxLength: 100 }
+    Blocked bool
 }
 
-<span class="comment">// references declares a typed relation.</span>
-<b>type</b> Invoice <b>model</b> {
-    Id       autoincrement
+<span class="comment">// references declares a foreign key.</span>
+<b>type</b> Invoice <b>model</b> <b>in</b> Sales {
+    Id       <b>autoincrement</b>
     Customer <b>references</b> Customer
-    Amount   decimal {
-        Precision: 12,
-        Scale: 2
-    }
-}
+    Date     time.Time { Date }
+    Amount   decimal { Precision: 12, Scale: 2 }
 
-<span class="comment">// Aggregates live next to the data:
-// Spending sums the customer's invoices.</span>
-<b>type</b> Customer <b>model</b> {
-    Id       autoincrement
-    Name     string
-    Location <b>references</b> City.Name
-    Spending <b>sum</b> Invoice.Amount
-                <b>where</b> Invoice.Customer = Name
+    <b>index</b> (@Date)
 }</pre>
                     </article>
                     <article>
-                        <pre><span class="comment">// Queries are typechecked against the
-// models — no SQL strings.</span>
-<b>func</b> FindTopCustomer(db Connection) string {
-    q := <b>with</b> db
-            <b>from</b> Customer
-            <b>select</b> Name
-            <b>orderBy</b> Spending
-            <b>limit</b> 1
-    
-    topCustomer, _ := q.Execute()
+                        <pre><span class="comment">// "main" names a database in config.json.</span>
+<b>var</b> Main = data.Open[Sales]("main")
 
-    <b>return</b> topCustomer
+<span class="comment">// @ marks a column. since is a Go value,
+// sent as a bound parameter.</span>
+<b>func</b> TopCustomer(since time.Time) (string, error) {
+    q := <b>select</b> @Customer.Name
+        <b>from</b> Invoice
+        <b>where</b> @Date &gt;= since
+        <b>group by</b> @Customer.Name
+        <b>order by</b> sum(@Amount) <b>desc</b>
+        <b>limit</b> 1
+
+    <span class="comment">// one: exactly one row, or an error.</span>
+    <b>return</b> <b>with</b> Main <b>one</b> q
+}</pre>
+                    </article>
+                    <article>
+                        <pre><span class="comment">// The query is fixed at compile time;
+// filters, order and pages change at run time.</span>
+<b>func</b> Recent(since time.Time, page int) ([]Invoice, error) {
+    b := data.BrowseOf(<b>select</b> * <b>from</b> Invoice)
+    b.Filter(data.Between(Invoice::Date, since, time.Now()))
+    b.OrderBy(Invoice::Amount, data.Desc)
+    b.Page(page, 50)
+
+    <b>return</b> <b>with</b> Main <b>all</b> b
 }</pre>
                     </article>
                     <article>
                         <pre><span class="comment">// atomic runs its body in one transaction:
-// commit on success, rollback on any error.</span>
-<b>func</b> DeleteCustomer(db Connection, id int) error {
-    <b>return</b> <b>atomic</b> <b>with</b> db {
-        <b>delete</b> Invoice
-            <b>where</b> Customer = id
-
-        <b>delete</b> Customer
-            <b>where</b> Id = id
+// commit at the end, rollback on any error.</span>
+<b>func</b> DeleteCustomer(id int64) error {
+    <b>return</b> <b>atomic</b> <b>with</b> Main {
+        <b>delete from</b> Invoice <b>where</b> @Customer == id
+        <b>delete from</b> Customer <b>where</b> @Id == id
     }
+}
+
+<span class="comment">// Outside atomic, each write is its own
+// transaction. insert fills in c.Id.</span>
+<b>func</b> AddCustomer(name string) (Customer, error) {
+    c := Customer{Name: name}
+    err := <b>with</b> Main <b>insert</b> c
+    <b>return</b> c, err
 }</pre>
                     </article>
                 </article>
@@ -434,7 +457,7 @@
 
             <h3>Why no algebraic data types?</h3>
             <p>
-                Bolero try to stays as close as possible to the database,
+                Bolero tries to stay as close as possible to the database,
                 minimizing the <a href="https://en.wikipedia.org/wiki/Object%E2%80%93relational_impedance_mismatch">object–relational impedance mismatch</a>.
             </p>
             <p>
@@ -468,7 +491,7 @@
                 general-purpose language.
             </p>
             <p>
-                The first trade-off is softened by pairing Bolero with LLMs
+                The first trade-off is softened by pairing Bolero with LLMs,
                 an approach whose benefits are described well in the article 
                 <a href="https://martinfowler.com/articles/llm-and-dsls.html">LLMs
                 and DSLs</a>.
