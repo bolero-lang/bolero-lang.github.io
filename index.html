@@ -314,8 +314,15 @@
                         Connections are read from <code>config.json</code>,
                         and <code>*sql.DB</code> stays available.
                     </p>
-                    <div class="status planned">
-                        Status: planned, design agreed
+                    <p>
+                        Money and keys have types of their own:
+                        <code>decimal</code> is an exact decimal number, and
+                        <code>uuid</code> is a UUID; keys get time-ordered
+                        ones.
+                    </p>
+                    <div class="status in-progress">
+                        Status: in progress; <code>decimal</code> and
+                        <code>uuid</code> are implemented
                     </div>
                 </article>
                 <article class="tabs">

@@ -39,6 +39,7 @@
                 <li><a href="#enums">Enum types</a></li>
                 <li><a href="#properties">Static properties</a></li>
                 <li><a href="#descriptors">Field descriptors</a></li>
+                <li><a href="#valuetypes">Predeclared types: decimal and uuid</a></li>
                 <li><a href="#visibility">Go and Bolero in one program</a></li>
                 <li><a href="#grammar">Grammar summary</a></li>
             </ul>
@@ -391,6 +392,58 @@ PrimaryExpr = ... | PrimaryExpr "@" identifier .</pre>
                 descriptor.
             </p>
 
+            <h3 id="valuetypes">Predeclared types: decimal and uuid</h3>
+            <p class="justify">
+                Bolero files have two predeclared types more than Go files:
+                <code>decimal</code> is <code>decimal.Decimal</code> from
+                package <code>bolero/decimal</code>, an exact decimal number
+                for money and quantities, and <code>uuid</code> is
+                <code>uuid.UUID</code> from package <code>bolero/uuid</code>.
+                Like Go's predeclared types, a declaration with the same name
+                hides them. Using the types needs no import:
+            </p>
+            <pre><b>type</b> Line <b>struct</b> {
+    Id       uuid
+    Price    decimal
+    Quantity <b>int64</b>
+}</pre>
+            <p class="justify">
+                The packages' functions and constants need the import. An
+                import of the package under its own name does not hide the
+                type: <code>decimal</code> in a selector names the package,
+                and anywhere else it names the type.
+            </p>
+            <pre><b>import</b> "bolero/decimal"
+
+<b>func</b> (l Line) Total() decimal {
+    <b>return</b> l.Price.Mul(decimal.FromInt(l.Quantity))
+}
+
+<b>var</b> vat decimal = decimal.MustParse("0.20")</pre>
+            <p class="justify">
+                Without the import, <code>decimal.MustParse</code> is an
+                error: <code>undefined: decimal.MustParse (missing import
+                "bolero/decimal")</code>. Go files can import both packages,
+                but have no predeclared <code>decimal</code> or
+                <code>uuid</code>.
+            </p>
+            <p class="justify">
+                Arithmetic on a <code>decimal</code> is through methods, and
+                is exact: <code>Add</code>, <code>Sub</code> and
+                <code>Mul</code> never round. <code>Div(y, scale,
+                rounding)</code> and <code>Round(scale)</code> round to a
+                number of digits after the point; <code>Round</code> rounds
+                halves away from zero. The <code>==</code> operator compares
+                the digits and the scale, so <code>1.5 == 1.50</code> is
+                false; <code>Equal</code> and <code>Cmp</code> compare
+                values. A <code>decimal</code> is a JSON string
+                (<code>"12.50"</code>), so no JSON reader rounds it to a
+                float. A <code>uuid</code> is
+                <a href="https://pkg.go.dev/github.com/google/uuid">github.com/google/uuid</a>'s
+                type, and <code>uuid.NewV7()</code> makes the time-ordered
+                UUIDs that keys use.
+            </p>
+
             <h3 id="visibility">Go and Bolero in one program</h3>
             <p class="justify">
                 Bolero files can use everything declared in Go files, in
@@ -414,10 +467,13 @@ PrimaryExpr = ... | PrimaryExpr "@" identifier .</pre>
             </p>
             <p class="justify">
                 Every package that contains a Bolero file depends on
-                <code>bolero/meta</code>, the way every Go package depends on
-                <code>runtime</code>. Source files still import it
-                explicitly wherever they write <code>meta.</code> or use a
-                field descriptor.
+                <code>bolero/meta</code>, <code>bolero/decimal</code> and
+                <code>bolero/uuid</code>, the way every Go package depends on
+                <code>runtime</code>. Source files still import them
+                explicitly wherever they write <code>meta.</code>,
+                <code>decimal.</code> or <code>uuid.</code>, or use a
+                field descriptor. A package is only linked into the program
+                when the program uses it.
             </p>
 
             <h3 id="grammar">Grammar summary</h3>
